@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Fixed RPC Calculator</title>
+    <style>
+        /* منع أي سكرول أو تحرك في الصفحة */
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            touch-action: manipulation; /* بيحسن سرعة التاتش ويمنع زوم الضغطتين */
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #121212;
+            font-family: -apple-system, system-ui, sans-serif;
+            user-select: none; /* منع تحديد النصوص */
+        }
+
+        .calculator {
+            background-color: #000;
+            padding: 20px;
+            border-radius: 35px;
+            width: 320px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+        }
+
+        .screen {
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: flex-end;
+            height: 110px;
+            padding: 10px 20px;
+            margin-bottom: 10px;
+        }
+
+        #history {
+            color: #888;
+            font-size: 1.1rem;
+            min-height: 1.5rem;
+        }
+
+        #display {
+            width: 100%;
+            background: none;
+            color: white;
+            text-align: right;
+            border: none;
+            font-size: 3.2rem;
+            padding: 0;
+            outline: none;
+            font-weight: 300;
+        }
+
+        .buttons {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+        }
+
+        button {
+            height: 68px;
+            width: 68px;
+            border-radius: 50%;
+            border: none;
+            font-size: 1.6rem;
+            cursor: pointer;
+            transition: transform 0.1s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .btn-grey { background-color: #a5a5a5; color: black; }
+        .btn-dark { background-color: #333333; color: white; }
+        .btn-orange { background-color: #ff9f0a; color: white; }
+
+        .zero {
+            grid-column: span 2;
+            width: 148px;
+            border-radius: 40px;
+            justify-content: flex-start;
+            padding-left: 28px;
+        }
+
+        button:active {
+            filter: brightness(1.4);
+            transform: scale(0.92);
+        }
+    </style>
+</head>
+<body>
+
+<div class="calculator">
+    <div class="screen">
+        <div id="history"></div>
+        <input type="text" id="display" disabled value="0">
+    </div>
+
+    <div class="buttons">
+        <button class="btn-grey" style="grid-column: span 2; width: 148px; border-radius: 40px;" onclick="clearDisplay()">AC</button>
+        <button class="btn-grey" onclick="deleteLast()">⌫</button>
+        <button class="btn-orange" onclick="setOp('div')">÷</button>
+
+        <button class="btn-dark" onclick="appendNum('7')">7</button>
+        <button class="btn-dark" onclick="appendNum('8')">8</button>
+        <button class="btn-dark" onclick="appendNum('9')">9</button>
+        <button class="btn-orange" onclick="setOp('mul')">×</button>
+
+        <button class="btn-dark" onclick="appendNum('4')">4</button>
+        <button class="btn-dark" onclick="appendNum('5')">5</button>
+        <button class="btn-dark" onclick="appendNum('6')">6</button>
+        <button class="btn-orange" onclick="setOp('sub')">-</button>
+
+        <button class="btn-dark" onclick="appendNum('1')">1</button>
+        <button class="btn-dark" onclick="appendNum('2')">2</button>
+        <button class="btn-dark" onclick="appendNum('3')">3</button>
+        <button class="btn-orange" onclick="setOp('add')">+</button>
+
+        <button class="btn-dark zero" onclick="appendNum('0')">0</button>
+        <button class="btn-dark" onclick="appendNum('.')">.</button>
+        <button class="btn-orange" onclick="calculate()">=</button>
+    </div>
+</div>
+
+<script>
+    let currentInput = "";
+    let firstNum = "";
+    let operator = "";
+    let shouldResetScreen = false;
+
+    const display = document.getElementById('display');
+    const history = document.getElementById('history');
+
+    function appendNum(num) {
+        if (num === '.' && currentInput.includes('.')) return;
+        if (shouldResetScreen) {
+            currentInput = num;
+            shouldResetScreen = false;
+        } else {
+            if (currentInput === "0" && num !== ".") currentInput = num;
+            else currentInput += num;
+        }
+        display.value = currentInput;
+    }
+
+    function setOp(op) {
+        if (currentInput === "") return;
+        firstNum = currentInput;
+        operator = op;
+        const opSymbols = { 'add': '+', 'sub': '-', 'mul': '×', 'div': '÷' };
+        history.innerText = `${firstNum} ${opSymbols[op]}`;
+        shouldResetScreen = true;
+    }
+
+    function clearDisplay() {
+        currentInput = ""; firstNum = ""; operator = "";
+        display.value = "0"; history.innerText = "";
+    }
+
+    function deleteLast() {
+        currentInput = currentInput.slice(0, -1);
+        display.value = currentInput || "0";
+    }
+
+    async function calculate() {
+        if (!firstNum || !currentInput || !operator) return;
+        if (operator === 'div' && parseFloat(currentInput) === 0) {
+            display.value = "Error"; return;
+        }
+
+        history.innerText += ` ${currentInput} =`;
+        display.value = "...";
+
+        try {
+            const res = await fetch('https://mohammedghazy30.pythonanywhere.com/calculate', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({a: firstNum, b: currentInput, op: operator})
+            });
+            const data = await res.json();
+            display.value = data.result;
+            currentInput = data.result.toString();
+            firstNum = ""; operator = "";
+            shouldResetScreen = true;
+        } catch (e) { display.value = "Error"; }
+    }
+</script>
+</body>
+</html>
